@@ -79,6 +79,22 @@ const assignIssue = async (req, res) => {
         // 1. Get issue ID from URL
         const { id } = req.params;
 
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({
+        success: false,
+        message: "Invalid issue ID"
+    });
+}
+
+const allowedPriorities = ["Low", "Medium", "High", "Critical"];
+
+if (priority && !allowedPriorities.includes(priority)) {
+    return res.status(400).json({
+        success: false,
+        message: "Invalid priority"
+    });
+}
+
         // 2. Get developer ID from request body
         const { assignedTo } = req.body;
 
@@ -135,6 +151,8 @@ const assignIssue = async (req, res) => {
             data: updatedIssue
         });
 
+        
+
     } catch (error) {
         return res.status(500).json({
             success: false,
@@ -144,8 +162,86 @@ const assignIssue = async (req, res) => {
     }
 };
 
+
+const updateIssueStatus = async (req, res) => {
+    try {
+        // 1. Get issue ID and new status
+        const { id } = req.params;
+        const { status } = req.body;
+
+        // 2. Validate issue ID
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid issue ID"
+            });
+        }
+
+        // 3. Validate status
+        const allowedStatuses = [
+            "Open",
+            "In Progress",
+            "Resolved",
+            "Closed"
+        ];
+
+        if (!allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid issue status"
+            });
+        }
+
+        // 4. Find issue
+        const issue = await Issue.findById(id);
+
+        if (!issue) {
+            return res.status(404).json({
+                success: false,
+                message: "Issue not found"
+            });
+        }
+
+        // 5. Define allowed transitions
+        const transitions = {
+            "Open": ["In Progress"],
+            "In Progress": ["Resolved"],
+            "Resolved": ["Closed", "In Progress"],
+            "Closed": []
+        };
+
+        // 6. Check whether transition is allowed
+        if (!transitions[issue.status].includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: `Cannot change status from ${issue.status} to ${status}`
+            });
+        }
+
+        // 7. Update status
+        issue.status = status;
+
+        await issue.save();
+
+        // 8. Return updated issue
+        return res.status(200).json({
+            success: true,
+            message: "Issue status updated successfully",
+            data: issue
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update issue status",
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     createIssue,
     getIssues,
-    assignIssue
+    assignIssue,
+    updateIssueStatus
 };
