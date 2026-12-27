@@ -10,6 +10,7 @@ const connectDB = require("./config/db");
 const projectRoutes = require("./routes/projectRoutes");
 const authRoutes = require("./routes/authRoutes");
 const issueRoutes = require("./routes/issueRoutes");
+const commentRoutes = require("./routes/commentRoutes");
 
 // 3. Load environment variables
 const path = require("path");
@@ -42,7 +43,7 @@ app.use(cors({
 app.use("/api/projects", projectRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/issues", issueRoutes);
-
+app.use("/api/issues", commentRoutes);
 // 6. Basic test route
 app.get("/", (req, res) => {
     res.send("Welcome to IssueFlow Backend!");
