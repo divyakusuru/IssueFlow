@@ -53,7 +53,88 @@ const createIssue = async (req, res) => {
 
 const getIssues = async (req, res) => {
     try {
-        const issues = await Issue.find()
+        const { status, priority, project, assignedTo, search } = req.query;
+
+        // Build a filter dynamically
+        const filter = {};
+
+        // 1. Filter by status
+        const allowedStatuses = [
+            "Open",
+            "In Progress",
+            "Resolved",
+            "Closed"
+        ];
+
+        if (status) {
+            if (!allowedStatuses.includes(status)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid issue status"
+                });
+            }
+
+            filter.status = status;
+        }
+
+        // 2. Filter by priority
+        const allowedPriorities = [
+            "Low",
+            "Medium",
+            "High",
+            "Critical"
+        ];
+
+        if (priority) {
+            if (!allowedPriorities.includes(priority)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid issue priority"
+                });
+            }
+
+            filter.priority = priority;
+        }
+
+        // 3. Filter by project ID
+        if (project) {
+            if (!mongoose.Types.ObjectId.isValid(project)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid project ID"
+                });
+            }
+
+            filter.project = project;
+        }
+
+        // 4. Filter by assigned developer ID
+        if (assignedTo) {
+            if (!mongoose.Types.ObjectId.isValid(assignedTo)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid developer ID"
+                });
+            }
+
+            filter.assignedTo = assignedTo;
+        }
+
+        // 5. Search in issue title and description
+        if (search && search.trim()) {
+            const escapedSearch = search.trim().replace(
+                /[.*+?^${}()|[\]\\]/g,
+                "\\$&"
+            );
+
+            filter.$or = [
+                { title: { $regex: escapedSearch, $options: "i" } },
+                { description: { $regex: escapedSearch, $options: "i" } }
+            ];
+        }
+
+        // Fetch matching issues
+        const issues = await Issue.find(filter)
             .populate("project", "name")
             .populate("reportedBy", "name email")
             .populate("assignedTo", "name email")
@@ -73,7 +154,6 @@ const getIssues = async (req, res) => {
         });
     }
 };
-
 const assignIssue = async (req, res) => {
     try {
         // 1. Get issue ID from URL
