@@ -7,7 +7,8 @@ const { protect } = require("../middleware/authMiddleware");
 
 const {
     createIssue,
-    getIssues
+    getIssues,
+    assignIssue
 } = require("../controllers/issueController");
 
 // Protect every issue route
@@ -18,5 +19,7 @@ router.post("/", createIssue);
 
 // Get all issues
 router.get("/", getIssues);
+
+router.patch("/:id/assign", assignIssue);
 
 module.exports = router;

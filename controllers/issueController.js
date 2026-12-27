@@ -1,6 +1,8 @@
 
 const Issue = require("../models/Issue");
 const Project = require("../models/Project");
+const User = require("../models/User");
+const mongoose = require("mongoose");
 
 const createIssue = async (req, res) => {
     try {
@@ -72,7 +74,78 @@ const getIssues = async (req, res) => {
     }
 };
 
+const assignIssue = async (req, res) => {
+    try {
+        // 1. Get issue ID from URL
+        const { id } = req.params;
+
+        // 2. Get developer ID from request body
+        const { assignedTo } = req.body;
+
+        // 3. Validate developer ID
+        if (!assignedTo || !mongoose.Types.ObjectId.isValid(assignedTo)) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid developer ID is required"
+            });
+        }
+
+        // 4. Find the issue
+        const issue = await Issue.findById(id);
+
+        if (!issue) {
+            return res.status(404).json({
+                success: false,
+                message: "Issue not found"
+            });
+        }
+
+        // 5. Find the user
+        const developer = await User.findById(assignedTo);
+
+        if (!developer) {
+            return res.status(404).json({
+                success: false,
+                message: "Developer not found"
+            });
+        }
+
+        // 6. Check developer role
+        if (developer.role !== "developer") {
+            return res.status(400).json({
+                success: false,
+                message: "Issue can only be assigned to a developer"
+            });
+        }
+
+        // 7. Update assignment
+        issue.assignedTo = developer._id;
+
+        await issue.save();
+
+        // 8. Return updated issue
+        const updatedIssue = await Issue.findById(id)
+            .populate("assignedTo", "name email")
+            .populate("reportedBy", "name email")
+            .populate("project", "name");
+
+        return res.status(200).json({
+            success: true,
+            message: "Issue assigned successfully",
+            data: updatedIssue
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: "Failed to assign issue",
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     createIssue,
-    getIssues
+    getIssues,
+    assignIssue
 };
